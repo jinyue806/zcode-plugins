@@ -28,4 +28,5 @@
 
 ## 版本
 
+- 0.1.1（2026-11-25）：`commit-guard` 新增拦 `git commit | head/tail`。该形态让管道退出码盖住 pre-commit 失败，`&&` 链随即打印上一个提交，读起来像成功（本会话四仓批量提交时 xsz-miniapp 即如此，被误报为已提交）。正则按 `&&`/`||`/`;` 分段并先抹掉 fd 重定向——`2>&1` 里的 `&` 会截断整条 `[^&]*` 匹配。测试 +3 例（拦管道 / 不误伤 `git log | head` / 不误伤重定向落文件），16 PASS / 0 FAIL。
 - 0.1.0（2026-11-04）：首版收编 4 散钩子，行为与原 config.json 注册逐项对齐（matcher、timeout、statusMessage）。

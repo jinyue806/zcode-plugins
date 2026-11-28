@@ -41,6 +41,36 @@ try {
   # Only care about git commit invocations
   if ($cmd -notmatch '(?i)\bgit\b[^|;&]*\bcommit\b') { Fail-Open 'not-git-commit' }
 
+  # Piping a commit into head/tail masks pre-commit hook failures (2026-11-25 incident:
+  # four-repo batch commit reported success while one repo's hook had rejected it).
+  # Measured in an isolated repo: hook exit 1 + 200 lines of output, `git commit 2>&1 | head -3`
+  # leaves the commit unstaged and hands the caller pipeline exit 0 (git itself got SIGPIPE,
+  # PIPESTATUS[0]=141). An `&&` chain then runs `git log -1` and prints the PREVIOUS commit,
+  # which reads as success. Blocking the shape is cheaper than teaching every caller PIPESTATUS.
+  # Match per `&&`/`||`/`;` segment after erasing fd redirects: `2>&1` contains '&', which would
+  # otherwise terminate a whole-command `[^&]*` class before the pipe is reached.
+  $pipeHit = $false
+  $stripped = $cmd -replace '\d?>&\d?', ' '
+  foreach ($seg in ($stripped -split '&&|\|\||;')) {
+    if ($seg -match '(?i)\bgit\b[^|]*\bcommit\b[^|]*\|\s*(head|tail)\b') { $pipeHit = $true; break }
+  }
+  if ($pipeHit) {
+    $out = @{
+      hookSpecificOutput = @{
+        hookEventName = 'PreToolUse'
+        permissionDecision = 'deny'
+        permissionDecisionReason = 'Do not pipe git commit into head/tail: the pipeline exit code hides pre-commit hook failures and an `&&` chain then prints the previous commit as if the commit succeeded. Run git commit unpiped, or redirect to a file (git commit -F <file> > /tmp/out 2>&1) and check $? / ${PIPESTATUS[0]}. (Incident 2026-11-25.)'
+      }
+    }
+    [Console]::Out.WriteLine(($out | ConvertTo-Json -Compress -Depth 6))
+    try {
+      $log = 'E:\workplace\.zcode\v2\commit-guard.jsonl'
+      $obj = [ordered]@{ ts=(Get-Date).ToString('yyyy-MM-ddTHH:mm:ss'); outcome='blocked-pipe' }
+      Add-Content -LiteralPath $log -Value ($obj | ConvertTo-Json -Compress) -Encoding UTF8
+    } catch { }
+    exit 0
+  }
+
   # Extract -m/-m=/--message args (both quoted and bare), then test for CJK.
   # CJK ranges: U+3000-9FFF (CJK punct + ideographs), U+FF00-FFEF (fullwidth).
   $msgArgs = @()

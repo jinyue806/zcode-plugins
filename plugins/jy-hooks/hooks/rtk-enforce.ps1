@@ -61,7 +61,17 @@ function Fail-Open([string]$outcome, [string]$firstToken, [int]$ms) {
   exit 0
 }
 
-$Rtk = 'C:\Users\JY806\.local\bin\rtk.exe'
+# rtk is winget-managed now (magpie upgrades it from that channel). WinGet\Links\rtk.exe is
+# a stable symlink that survives version bumps; the old hand-extracted binary is last resort.
+$Rtk = $null
+$rtkCmd = Get-Command rtk.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($rtkCmd) { $Rtk = $rtkCmd.Source }
+if (-not $Rtk) {
+  $rtkLink = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\rtk.exe'
+  if (Test-Path -LiteralPath $rtkLink) { $Rtk = $rtkLink }
+}
+if (-not $Rtk) { $Rtk = 'C:\Users\JY806\.local\bin\rtk.exe' }
+
 $WaitMs = 3000
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 

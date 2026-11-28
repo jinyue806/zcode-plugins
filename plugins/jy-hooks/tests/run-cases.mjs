@@ -59,6 +59,22 @@ const cg4 = run('commit-guard.ps1', { tool_name: 'Bash', tool_input: {} });
 ok('commit-guard fail-open on empty command (no-command)',
   cg4.code === 0 && tailOutcome(audit('commit-guard.jsonl')) === 'no-command');
 
+// Piping a commit into head/tail hides hook failures (2026-11-25 incident).
+const cg5 = run('commit-guard.ps1', { tool_name: 'Bash', tool_input: { command: 'git commit -F /tmp/m.txt 2>&1 | head -3' } });
+ok('commit-guard denies commit piped into head (deny stdout + blocked-pipe audit)',
+  cg5.code === 0 && cg5.stdout.includes('"permissionDecision":"deny"') &&
+  tailOutcome(audit('commit-guard.jsonl')) === 'blocked-pipe', `code=${cg5.code} out=${cg5.stdout.slice(0, 120)}`);
+
+const cg6 = run('commit-guard.ps1', { tool_name: 'Bash', tool_input: { command: 'git log | head -3' } });
+ok('commit-guard ignores head on non-commit git command (not-git-commit)',
+  cg6.code === 0 && !cg6.stdout.includes('deny') &&
+  tailOutcome(audit('commit-guard.jsonl')) === 'not-git-commit', `out=${cg6.stdout.slice(0, 120)}`);
+
+const cg7 = run('commit-guard.ps1', { tool_name: 'Bash', tool_input: { command: 'git commit -F /tmp/m.txt > /tmp/out 2>&1' } });
+ok('commit-guard allows commit redirected to a file (no-inline-message)',
+  cg7.code === 0 && !cg7.stdout.includes('deny') &&
+  tailOutcome(audit('commit-guard.jsonl')) === 'no-inline-message', `out=${cg7.stdout.slice(0, 120)}`);
+
 // --- cand-rule-probe (observe-only) ---
 const cr1 = run('cand-rule-probe.ps1', { tool_name: 'Edit', tool_input: { file_path: 'E:/workplace/AGENTS.md', new_string: 'x' } });
 const cr1log = tailOutcome(audit('cand-rule-probe.jsonl'));
