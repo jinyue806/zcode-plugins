@@ -29,6 +29,13 @@
             "args": ["-NoProfile", "-File", "${ZCODE_PLUGIN_ROOT}\\hooks\\commit-guard.ps1"],
             "timeoutMs": 3000,
             "statusMessage": "commit-guard (CJK -m block)"
+          },
+          {
+            "type": "process",
+            "command": "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
+            "args": ["-NoProfile", "-File", "${ZCODE_PLUGIN_ROOT}\\hooks\\clef-gate-advisory.ps1"],
+            "timeoutMs": 3000,
+            "statusMessage": "clef gate advisory"
           }
         ]
       }
